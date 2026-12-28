@@ -100,7 +100,7 @@ Options:
 
 ### compress
 
-Compresses each input with an existing dictionary and writes one or more output formats under an output directory. Relative input paths are preserved where possible.
+Compresses each input with an existing dictionary and writes one or more output formats under an output directory. Input paths under the current directory keep their relative path; other inputs are written under their file name. If two inputs would be written to the same path, the command fails without writing anything.
 
 ```sh
 $ cdt compress -h

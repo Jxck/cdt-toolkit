@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -31,10 +32,8 @@ pub fn run(mut args: CompressArgs) -> Result<()> {
     let out_dir = fs::canonicalize(&args.output_dir)?;
 
     let inputs = canonicalized_inputs(&args.inputs, &cwd)?;
-    for input in inputs {
+    for (rel, input) in output_paths(inputs, &cwd, &out_dir)? {
         let data = read_file(&input)?;
-        // Preserve relative structure when possible, but fall back to the basename for external inputs.
-        let rel = relative_to_anchor(&input, &cwd, &out_dir)?;
         let out_base = out_dir.join(rel);
 
         if args.verbose {
@@ -65,6 +64,30 @@ pub fn run(mut args: CompressArgs) -> Result<()> {
         }
     }
     Ok(())
+}
+
+// Pair every input with its output path, refusing inputs that would overwrite each other.
+fn output_paths(
+    inputs: Vec<PathBuf>,
+    cwd: &Path,
+    out_dir: &Path,
+) -> Result<BTreeMap<PathBuf, PathBuf>> {
+    let mut outputs = BTreeMap::<PathBuf, PathBuf>::new();
+    for input in inputs {
+        // Preserve relative structure when possible, but fall back to the basename for external inputs.
+        let rel = relative_to_anchor(&input, cwd, out_dir)?;
+        if let Some(other) = outputs.get(&rel) {
+            return Err(Error::message(format!(
+                "{} and {} would both be written to {}.*; \
+                 run from a common parent directory or compress them separately",
+                other.display(),
+                input.display(),
+                out_dir.join(&rel).display(),
+            )));
+        }
+        outputs.insert(rel, input);
+    }
+    Ok(outputs)
 }
 
 // Choose an output-relative path while avoiding duplicated roots and unusable absolute trees.

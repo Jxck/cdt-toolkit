@@ -247,7 +247,7 @@ Compared to dictionary generation, `compress` is straightforward:
 5. When emitting `.dcb` / `.dcz`, prepend the CDT magic bytes and dictionary hash.
 6. Save under the original filename with the added extension.
 
-Output paths preserve the relative path when the input lives under the current directory, and fall back to basename otherwise.
+Output paths preserve the relative path when the input lives under the current directory, and fall back to basename otherwise. All output paths are resolved before compression starts, and two inputs that map to the same path are an error.
 
 ## Test strategy
 
