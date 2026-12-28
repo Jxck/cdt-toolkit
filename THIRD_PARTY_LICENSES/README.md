@@ -10,7 +10,7 @@ redistributed inside the `cdt` binary.
 | clap         | MIT OR Apache-2.0 | https://github.com/clap-rs/clap                    |
 | sha2         | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes               |
 | base64       | MIT OR Apache-2.0 | https://github.com/marshallpierce/rust-base64      |
-| brotlic-sys  | MIT OR Apache-2.0 | https://github.com/JakobDev/brotlic                |
+| brotlic-sys  | MIT OR Apache-2.0 | https://github.com/stefan-zander/brotlic           |
 | zstd-safe    | MIT OR Apache-2.0 | https://github.com/gyscos/zstd-rs                  |
 
 The full text of each license follows in the files under this directory.

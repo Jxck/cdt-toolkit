@@ -29,8 +29,8 @@ The `cdt` binary statically links or embeds code derived from:
   https://github.com/marshallpierce/rust-base64
 
 - brotlic-sys (MIT OR Apache-2.0)
-  Copyright (c) 2022 Johannes Walter.
-  https://github.com/JakobDev/brotlic
+  Copyright (c) 2022 Stefan Zander.
+  https://github.com/stefan-zander/brotlic
 
 - zstd-safe (MIT OR Apache-2.0)
   Copyright (c) 2016 Alexandre Bury.
