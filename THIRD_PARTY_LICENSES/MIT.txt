@@ -27,5 +27,5 @@ Copyright holders:
                 2009-2013 Mozilla Foundation,
                 2016-2024 RustCrypto Developers.
   base64      — Copyright (c) 2015 Alice Maz.
-  brotlic-sys — Copyright (c) 2022 Johannes Walter.
+  brotlic-sys — Copyright (c) 2022 Stefan Zander.
   zstd-safe   — Copyright (c) 2016 Alexandre Bury.
