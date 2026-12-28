@@ -2,7 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/cdt-toolkit.svg)](https://crates.io/crates/cdt-toolkit)
 [![License](https://img.shields.io/crates/l/cdt-toolkit.svg)](./LICENSE)
-[![MSRV](https://img.shields.io/badge/rust-1.85%2B-blue.svg)](https://www.rust-lang.org/)
+[![MSRV](https://img.shields.io/badge/rust-1.88%2B-blue.svg)](https://www.rust-lang.org/)
 [![CI](https://github.com/Jxck/cdt-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Jxck/cdt-toolkit/actions/workflows/ci.yml)
 [![Release](https://github.com/Jxck/cdt-toolkit/actions/workflows/release.yml/badge.svg)](https://github.com/Jxck/cdt-toolkit/actions/workflows/release.yml)
 
@@ -22,7 +22,7 @@ cargo install cdt-toolkit
 ```
 
 Installs the `cdt` binary into `$CARGO_HOME/bin` (usually `~/.cargo/bin`).
-Requires Rust 1.85 or newer.
+Requires Rust 1.88 or newer.
 
 ### From source
 
@@ -30,7 +30,7 @@ Requires Rust 1.85 or newer.
 cargo install --path .
 ```
 
-Installs `cdt` into `$CARGO_HOME/bin` (usually `~/.cargo/bin`); make sure it is on your `PATH`. Requires Rust 1.85 or newer.
+Installs `cdt` into `$CARGO_HOME/bin` (usually `~/.cargo/bin`); make sure it is on your `PATH`. Requires Rust 1.88 or newer.
 
 ### Prebuilt binary
 
