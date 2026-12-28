@@ -26,10 +26,16 @@ pub fn canonicalized_inputs(inputs: &[PathBuf], cwd: &Path) -> Result<Vec<PathBu
     Ok(paths)
 }
 
-// Create the parent directory for an output path if it does not exist.
-pub fn ensure_parent(path: &Path) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    Ok(())
+// Read a whole file, naming the path in the error.
+pub fn read_file(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path)
+        .map_err(|err| Error::message(format!("failed to read {}: {err}", path.display())))
+}
+
+// Write a whole file, creating its parent directory and naming the path in the error.
+pub fn write_file(path: &Path, contents: &[u8]) -> Result<()> {
+    path.parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::write(path, contents))
+        .map_err(|err| Error::message(format!("failed to write {}: {err}", path.display())))
 }
