@@ -34,6 +34,30 @@ fn invalid_options_are_rejected() {
 }
 
 #[test]
+// Files shorter than one block must still offer their shared bytes.
+fn files_shorter_than_a_block_are_used() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, body: &str| {
+        let path = dir.path().join(name);
+        fs::write(&path, body).unwrap();
+        path
+    };
+    let short = [
+        write("a.txt", "xxxxCOMMONyyyy"),
+        write("b.txt", "zzzzCOMMONwwww"),
+        // Shorter than a single slice, so it has nothing to offer.
+        write("c.txt", "COM"),
+        write("d.txt", ""),
+    ];
+    assert_eq!(build_dictionary(&short, 1024, 6, 4096, 2), b"COMMON");
+
+    // A long file in the corpus must not hide what the short ones share.
+    let mut mixed = short.to_vec();
+    mixed.push(write("e.txt", &"0123456789".repeat(1000)));
+    assert_eq!(build_dictionary(&mixed, 1024, 6, 4096, 2), b"COMMON");
+}
+
+#[test]
 // Regression guard: dictionary output must match the checked-in baseline byte-for-byte.
 fn html_dictionary_matches_baseline() {
     assert_dictionary_matches_baseline(
