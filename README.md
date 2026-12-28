@@ -90,7 +90,7 @@ Options:
 - `-l, --slice-length <BYTES>`
   - byte length of the cross-file fragments used to score reuse; default `12`
 - `-b, --block-length <BYTES>`
-  - maximum byte length copied into the dictionary when a good region is selected; default `4096`
+  - maximum byte length copied into the dictionary when a good region is selected; default `4096`. A file shorter than this is considered as one block
 - `-f, --min-frequency <N>`
   - minimum document frequency for a slice to stay in play; default `3`
 - `-v, --verbose`

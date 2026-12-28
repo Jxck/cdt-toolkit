@@ -148,7 +148,7 @@ After this, block scoring only touches integers instead of raw bytes.
 
 ### Step 3: Find the best block per file
 
-A block of length `block_length` covers `window_span = block_length - slice_length + 1` slice positions.
+A block of length `block_length` covers `window_span = block_length - slice_length + 1` slice positions. A file shorter than `block_length` has fewer positions than that, so its window is the whole file.
 
 For each file we run a sliding window and score it as "the sum of `active_scores` for the unique valid slices inside the window."
 
