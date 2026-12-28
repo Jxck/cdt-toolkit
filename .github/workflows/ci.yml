@@ -13,3 +13,11 @@ jobs:
       - run: cargo check
       - run: cargo test
       - run: cargo clippy --all-targets -- -D warnings
+
+  # Keep `rust-version` in Cargo.toml honest; update both together.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88
+      - run: cargo check --locked
