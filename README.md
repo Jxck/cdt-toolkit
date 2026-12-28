@@ -178,7 +178,7 @@ For a normal release:
 - `mise run major`
 
 2. Review the created version bump commit and tag.
-3. Run `mise run publish`.
+3. Run `mise run publish`. It reads the crates.io token through the 1Password CLI. If you have several 1Password accounts, set `OP_ACCOUNT` in the `[env]` table of an untracked `.mise.local.toml`.
 
 If you only want to verify the release archive locally, use:
 

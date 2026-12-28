@@ -8,13 +8,17 @@ usage: publish.sh [--version <semver>] [--target <triple>] [--skip-rehearsal] [-
 
 Run the full release workflow for this repo:
   1. verify the git worktree is clean
-  2. run cargo test --locked
-  3. run cargo publish --dry-run --locked
-  4. optionally run scripts/rehearse-release.sh
-  5. verify git tag v<version> exists on HEAD
-  6. git push
-  7. git push --tags
-  8. op run -- cargo publish --locked
+  2. verify git tag v<version> exists on HEAD
+  3. verify 1Password can resolve the crates.io token
+  4. run cargo test --locked
+  5. run cargo publish --dry-run --locked
+  6. optionally run scripts/rehearse-release.sh
+  7. git push
+  8. git push --tags
+  9. op run -- cargo publish --locked
+
+With several 1Password accounts, set OP_ACCOUNT (for example in the untracked
+.mise.local.toml) to the one that holds the token.
 EOF
 }
 
@@ -89,6 +93,12 @@ tag_commit=$(git rev-list -n 1 "${tag}")
 head_commit=$(git rev-parse HEAD)
 if [[ "${tag_commit}" != "${head_commit}" ]]; then
   echo "error: git tag ${tag} does not point at HEAD" >&2
+  exit 1
+fi
+
+# Fail before anything is pushed: the publish step comes after the tag is public.
+if ! run_cmd op run -- true; then
+  echo "error: 1Password could not resolve the crates.io token; see --help about OP_ACCOUNT" >&2
   exit 1
 fi
 
