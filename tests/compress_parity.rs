@@ -93,3 +93,38 @@ fn missing_dictionary_is_named_in_the_error() {
     assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains("no-such.dict"));
 }
+
+#[test]
+// Inputs that map to one output path must be refused before anything is written.
+fn colliding_outputs_are_rejected() {
+    let (dir, _, dict) = sample();
+    let out_dir = dir.path().join("out");
+    let inputs = ["x", "y"].map(|parent| {
+        let path = dir.path().join(parent).join("same.html");
+        fs::create_dir(path.parent().unwrap()).unwrap();
+        fs::write(&path, parent).unwrap();
+        path
+    });
+    let args = [
+        "compress".as_ref(),
+        "--dict".as_ref(),
+        dict.as_os_str(),
+        "--output-dir".as_ref(),
+        out_dir.as_os_str(),
+    ];
+
+    let output = cdt(args
+        .into_iter()
+        .chain(inputs.iter().map(|path| path.as_os_str())));
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    for input in &inputs {
+        let input = fs::canonicalize(input).unwrap();
+        assert!(stderr.contains(input.to_str().unwrap()), "{stderr}");
+    }
+    assert!(file_names(&out_dir).is_empty());
+
+    // Naming one file twice is not a collision.
+    cdt_ok(args.into_iter().chain([inputs[0].as_os_str(); 2]));
+    assert_eq!(file_names(&out_dir), ["same.html.dcb", "same.html.dcz"]);
+}
