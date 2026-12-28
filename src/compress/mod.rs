@@ -6,7 +6,7 @@ use crate::cli::CompressArgs;
 use crate::dictionary::dictionary_hash;
 use crate::error::{Error, Result};
 use crate::ffi::{brotli, zstd};
-use crate::io::{canonicalized_inputs, ensure_parent};
+use crate::io::{canonicalized_inputs, read_file, write_file};
 
 const BROTLI_QUALITY: u32 = 11;
 const BROTLI_WINDOW: u32 = 24;
@@ -24,43 +24,44 @@ pub fn run(mut args: CompressArgs) -> Result<()> {
     }
 
     let cwd = std::env::current_dir()?;
-    let dict = fs::read(&args.dict)?;
-    let dict_hash_bytes = dictionary_hash(&dict);
+    let dict = read_file(&args.dict)?;
+    let dict_hash = dictionary_hash(&dict);
 
     fs::create_dir_all(&args.output_dir)?;
     let out_dir = fs::canonicalize(&args.output_dir)?;
 
     let inputs = canonicalized_inputs(&args.inputs, &cwd)?;
     for input in inputs {
-        let data = fs::read(&input)?;
+        let data = read_file(&input)?;
         // Preserve relative structure when possible, but fall back to the basename for external inputs.
         let rel = relative_to_anchor(&input, &cwd, &out_dir)?;
         let out_base = out_dir.join(rel);
-        ensure_parent(&out_base)?;
 
         if args.verbose {
             eprintln!("compressing {}", input.display());
         }
 
-        if args.raw_brotli {
-            let output =
-                brotli::compress_with_dictionary(&data, &dict, BROTLI_QUALITY, BROTLI_WINDOW)?;
-            fs::write(with_suffix(&out_base, "br"), output)?;
-        }
-        if args.raw_zstd {
-            let output = zstd::compress_with_prefix(&data, &dict, ZSTD_LEVEL, ZSTD_WINDOW_LOG)?;
-            fs::write(with_suffix(&out_base, "zstd"), output)?;
-        }
-        if args.dcb {
+        // Each codec is slow at these settings, so the raw and wrapped variants share one pass.
+        if args.raw_brotli || args.dcb {
             let raw =
                 brotli::compress_with_dictionary(&data, &dict, BROTLI_QUALITY, BROTLI_WINDOW)?;
-            let payload = wrap_payload(&DCB_MAGIC, &dict_hash_bytes, &raw);
-            fs::write(with_suffix(&out_base, "dcb"), payload)?;
+            if args.raw_brotli {
+                write_file(&with_suffix(&out_base, "br"), &raw)?;
+            }
+            if args.dcb {
+                let payload = wrap_payload(&DCB_MAGIC, &dict_hash, &raw);
+                write_file(&with_suffix(&out_base, "dcb"), &payload)?;
+            }
         }
-        if args.dcz {
+        if args.raw_zstd || args.dcz {
             let raw = zstd::compress_with_prefix(&data, &dict, ZSTD_LEVEL, ZSTD_WINDOW_LOG)?;
-            let payload = wrap_payload(&DCZ_MAGIC, &dict_hash_bytes, &raw);
-            fs::write(with_suffix(&out_base, "dcz"), payload)?;
+            if args.raw_zstd {
+                write_file(&with_suffix(&out_base, "zstd"), &raw)?;
+            }
+            if args.dcz {
+                let payload = wrap_payload(&DCZ_MAGIC, &dict_hash, &raw);
+                write_file(&with_suffix(&out_base, "dcz"), &payload)?;
+            }
         }
     }
     Ok(())
@@ -84,11 +85,7 @@ fn relative_to_anchor(path: &Path, cwd: &Path, out_dir: &Path) -> Result<PathBuf
 // Wrap a raw compressed payload in the CDT wire prefix.
 fn wrap_payload(magic: &[u8], hash: &[u8], payload: &[u8]) -> Vec<u8> {
     // CDT payloads are just magic + dictionary hash + raw codec bytes.
-    let mut output = Vec::with_capacity(magic.len() + hash.len() + payload.len());
-    output.extend_from_slice(magic);
-    output.extend_from_slice(hash);
-    output.extend_from_slice(payload);
-    output
+    [magic, hash, payload].concat()
 }
 
 // Append a new extension without disturbing the original filename.

@@ -1,41 +1,36 @@
+mod common;
+
 use std::fs;
-use std::path::PathBuf;
-use std::process::Command;
+use std::path::{Path, PathBuf};
+
+use common::{cdt, cdt_ok};
 
 #[test]
 // Smoke-test that the compiled CLI starts and clap can render help text.
 fn cli_help_works() {
-    let output = Command::new(env!("CARGO_BIN_EXE_cdt"))
-        .arg("--help")
-        .output()
-        .expect("failed to run cdt --help");
-    assert!(output.status.success());
+    cdt_ok(["--help"]);
 }
 
 #[test]
 // Ensure dictionary generation is byte-stable for identical inputs and parameters.
 fn dictionary_generation_is_deterministic() {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dir = tempfile::tempdir().unwrap();
-    let first = dir.path().join("first.dict");
-    let second = dir.path().join("second.dict");
-    let fixture_a = manifest_dir.join("tests/fixtures/html/rfc9842.html");
-    let fixture_b = manifest_dir.join("tests/fixtures/html/rfc9111.html");
+    let inputs =
+        ["rfc9842.html", "rfc9111.html"].map(|name| Path::new("tests/fixtures/html").join(name));
+    let [first, second] = [(); 2].map(|()| build_dictionary(&inputs, 128, 8, 64, 1));
+    assert_eq!(first, second);
+}
 
-    for output in [&first, &second] {
-        // Two identical runs over the same corpus should produce byte-identical dictionaries.
-        let status = Command::new(env!("CARGO_BIN_EXE_cdt"))
-            .args(["dictionary", "-o"])
-            .arg(output)
-            .args(["-s", "128", "-l", "8", "-b", "64", "-f", "1"])
-            .arg(&fixture_a)
-            .arg(&fixture_b)
-            .status()
-            .expect("failed to run cdt dictionary");
-        assert!(status.success());
+#[test]
+// Invalid option combinations must be rejected before any work happens.
+fn invalid_options_are_rejected() {
+    for args in [
+        &["-s", "0"][..],
+        &["-l", "8", "-b", "4"],
+        &["-o", "a.dict", "-d", "dir"],
+    ] {
+        let output = cdt(["dictionary"].iter().chain(args).chain(&["Cargo.toml"]));
+        assert_eq!(output.status.code(), Some(1), "args: {args:?}");
     }
-
-    assert_eq!(fs::read(first).unwrap(), fs::read(second).unwrap());
 }
 
 #[test]
@@ -80,6 +75,31 @@ fn css_dictionary_matches_baseline() {
     );
 }
 
+// Run cdt dictionary with explicit parameters and return the emitted bytes.
+fn build_dictionary(
+    inputs: &[PathBuf],
+    size: usize,
+    slice_length: usize,
+    block_length: usize,
+    min_frequency: usize,
+) -> Vec<u8> {
+    let dir = tempfile::tempdir().unwrap();
+    let out_path = dir.path().join("candidate.dict");
+    let mut args = vec!["dictionary".into(), "-o".into(), out_path.clone().into()];
+    for (flag, value) in [
+        ("-s", size),
+        ("-l", slice_length),
+        ("-b", block_length),
+        ("-f", min_frequency),
+    ] {
+        args.push(flag.into());
+        args.push(value.to_string().into());
+    }
+    args.extend(inputs.iter().map(|input| input.clone().into_os_string()));
+    cdt_ok(args);
+    fs::read(out_path).unwrap()
+}
+
 fn assert_dictionary_matches_baseline(
     fixtures_dir: &str,
     extension: &str,
@@ -97,27 +117,14 @@ fn assert_dictionary_matches_baseline(
         .expect("failed to read fixture dir")
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|candidate| candidate == extension))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|candidate| candidate == extension)
+        })
         .collect();
     inputs.sort();
 
-    let dir = tempfile::tempdir().unwrap();
-    let out_path = dir.path().join("candidate.dict");
-
-    let mut command = Command::new(env!("CARGO_BIN_EXE_cdt"));
-    command
-        .current_dir(&manifest_dir)
-        .args(["dictionary", "-o"])
-        .arg(&out_path)
-        .args(["-s", &size.to_string()])
-        .args(["-l", &slice_length.to_string()])
-        .args(["-b", &block_length.to_string()])
-        .args(["-f", &min_frequency.to_string()])
-        .args(&inputs);
-    let status = command.status().expect("failed to run cdt dictionary");
-    assert!(status.success());
-
-    let candidate = fs::read(&out_path).unwrap();
+    let candidate = build_dictionary(&inputs, size, slice_length, block_length, min_frequency);
     let expected = fs::read(&baseline)
         .expect("baseline dictionary missing; see tests/fixtures/README.md for how to regenerate");
     // Strict byte equality, not just a shape check.

@@ -5,6 +5,8 @@ mod error;
 mod ffi;
 mod io;
 
+use std::ffi::OsString;
+
 use clap::Parser;
 
 use crate::cli::{Cli, Command};
@@ -27,16 +29,13 @@ fn run() -> Result<()> {
     }
 }
 
-// Rewrite compatibility aliases into the long flags declared in clap.
-fn normalized_args() -> Vec<String> {
-    // Accept legacy short forms before handing off to clap's canonical flags.
-    std::env::args()
-        .map(|arg| match arg.as_str() {
-            "-br" => "--raw-brotli".to_string(),
-            "-zstd" => "--raw-zstd".to_string(),
-            "-dcb" => "--delta-compression-brotli".to_string(),
-            "-dcz" => "--delta-compression-zstd".to_string(),
-            _ => arg,
-        })
-        .collect()
+// Rewrite legacy short aliases into the long flags declared in clap.
+fn normalized_args() -> impl Iterator<Item = OsString> {
+    std::env::args_os().map(|arg| match arg.to_str() {
+        Some("-br") => "--raw-brotli".into(),
+        Some("-zstd") => "--raw-zstd".into(),
+        Some("-dcb") => "--delta-compression-brotli".into(),
+        Some("-dcz") => "--delta-compression-zstd".into(),
+        _ => arg,
+    })
 }

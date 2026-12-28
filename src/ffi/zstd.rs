@@ -11,7 +11,7 @@ pub fn compress_with_prefix(
 ) -> io::Result<Vec<u8>> {
     // Translate zstd's numeric status codes into std::io::Error values.
     fn map_err(code: usize) -> io::Error {
-        io::Error::other(format!("zstd error code: {code}"))
+        io::Error::other(format!("zstd: {}", zstd_safe::get_error_name(code)))
     }
 
     // This uses prefix mode because CDT dictionaries are raw byte prefixes, not trained zstd dictionaries.

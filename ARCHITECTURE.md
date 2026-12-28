@@ -20,7 +20,13 @@ Main modules:
 - `src/cli.rs`
   `clap`-based argument definitions.
 - `src/dictionary/mod.rs`
-  Dictionary generation. The core of this project.
+  Dictionary command: validation, corpus loading, assembly, output.
+- `src/dictionary/slices.rs`
+  Counts shared slices and maps each file onto slice IDs (steps 1-2).
+- `src/dictionary/select.rs`
+  Greedy block selection (steps 3-8). The core of this project.
+- `src/dictionary/ranges.rs`
+  Merging and subtracting byte ranges.
 - `src/compress/mod.rs`
   Compression using a built dictionary.
 - `src/ffi/brotli.rs`
@@ -28,7 +34,7 @@ Main modules:
 - `src/ffi/zstd.rs`
   Zstandard prefix-dictionary compression.
 - `src/io.rs`
-  Shared helpers: path canonicalization, parent-directory creation.
+  Shared helpers: path canonicalization, file reads and writes that name the path on failure.
 - `tests/dictionary_parity.rs`
   Verifies determinism and byte-for-byte match against the checked-in baseline dictionary.
 - `tests/compress_parity.rs`
@@ -88,13 +94,19 @@ Short `slice`s measure shareability; `block`s that contain many valuable `slice`
 
 ### Main data structures
 
-#### `InputFile`
+#### `SourceFile` and `SliceIndex`
 
-Per input file:
+- `SourceFile`: the path and content of one input file.
+- `SliceIndex::files`: for each file, the ID of the qualifying slice at each byte position, if any.
+- `SliceIndex::scores`: the document frequency of each slice.
 
-- `data`: the file content.
-- `slice_ids`: at each byte position, the ID of the candidate slice at that position, if any.
-- `selected_ranges`: byte ranges already committed to the dictionary from this file.
+#### `Selector`
+
+The state of the greedy selection. It takes over the `SliceIndex` and adds:
+
+- `active_scores`: see below.
+- `selected`: for each file, the byte ranges already committed to the dictionary.
+- `generation`: see `Candidate` below.
 
 #### `active_scores`
 
@@ -105,9 +117,9 @@ The current value of each slice. Initialized to its document frequency.
 
 The table therefore holds residual value — shared fragments that haven't been covered yet.
 
-#### `Candidate` and `MaxHeap`
+#### `Candidate`
 
-Each file contributes at most one "currently best block candidate" to a max-heap.
+Each file contributes at most one "currently best block candidate" to a `BinaryHeap`. Its `Ord` implementation carries the tie-break described in step 4.
 
 A `Candidate` carries:
 
@@ -164,7 +176,7 @@ With this tie-break the selection order is deterministic for identical inputs.
 
 The edges of a selected block may carry worthless bytes.
 
-`trim_block` shaves positions at the left and right edge that are either:
+`trimmed_block` shaves positions at the left and right edge that are either:
 
 - not a candidate slice, or
 - have `active_scores == 0` (already covered).
@@ -179,7 +191,7 @@ When multiple blocks come from the same file, naive appending can duplicate byte
 
 `subtract_ranges` and `add_range` handle that.
 
-- `selected_ranges` is kept sorted and merged.
+- `selected` is kept sorted and merged.
 - The new block has its overlap with existing ranges subtracted out.
 - Only the non-overlapping leftovers are added.
 
@@ -191,7 +203,7 @@ After a block is accepted, every slice inside it is treated as "already represen
 
 This is the key step.
 
-Without it, similar blocks containing the same shared fragment would keep being picked and the dictionary would fill up with redundancy. `cover_block` makes sure later picks prefer fragments that still aren't covered.
+Without it, similar blocks containing the same shared fragment would keep being picked and the dictionary would fill up with redundancy. Zeroing the scores in `Selector::select` makes sure later picks prefer fragments that still aren't covered.
 
 ### Step 8: Rescore lazily and repeat
 
@@ -203,7 +215,7 @@ This keeps the implementation simple while avoiding needless work.
 
 ### Step 9: Assemble the dictionary bytes
 
-Walk each `InputFile.selected_ranges` in file order and range order, concatenate the bytes, and cap at `args.size`.
+Walk the selected ranges in file order and range order and concatenate the bytes. Selection already stops at `args.size`.
 
 Then compute the SHA-256 of the full dictionary.
 
